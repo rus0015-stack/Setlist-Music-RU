@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon-192.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.svg">
-<title>Setlist Music 4.7 FIX — Rubén Ubaldo</title>
+<title>Setlist Music 4.8 — Biblia de Acordes</title>
 <style>
 *{box-sizing:border-box}
 :root{--bg:#0f1117;--panel:#151923;--card:#1b202b;--card2:#202633;--line:#303847;--txt:#f5f7fb;--muted:#9aa5b5;--blue:#5b7cfa;--blue2:#4165e8;--green:#19b86b;--red:#e05252;--orange:#e09a3e;--shadow:0 10px 30px rgba(0,0,0,.18)}
@@ -115,6 +115,27 @@ input,textarea,select{width:100%;padding:12px 13px;margin:6px 0 12px;border-radi
 #liveSongCounter{min-width:54px;text-align:center;font-weight:800;color:var(--muted);font-size:12px}
 #liveSongNav button:disabled{opacity:.4;cursor:not-allowed}
 
+
+/* Biblia de acordes: interfaz compacta */
+.chord-note-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}
+.chord-note-grid button{margin:0;padding:10px 4px;font-size:14px}
+.chord-note-grid button.active,.chord-filter button.active{background:var(--green);color:#fff;border-color:var(--green)}
+.chord-filter{display:flex;gap:5px;overflow-x:auto;padding:2px 0 8px}
+.chord-filter button{white-space:nowrap;padding:7px 10px;margin:0;font-size:12px}
+.chord-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.chord-item{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px;text-align:left;color:var(--txt);margin:0}
+.chord-item.active{border-color:var(--blue);box-shadow:0 0 0 2px rgba(91,124,250,.18)}
+.chord-detail{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--card2);margin-top:10px}
+.chord-piano{display:flex;position:relative;height:105px;margin:12px auto 6px;max-width:360px}
+.chord-key{position:relative;flex:1;border:1px solid #9aa2ad;background:#fff;border-radius:0 0 5px 5px;color:#1c2430;display:flex;align-items:flex-end;justify-content:center;padding-bottom:5px;font-size:10px;min-width:0}
+.chord-key.on{background:#5b7cfa;color:white;font-weight:800}
+.chord-key.black{height:62%;flex:0 0 7%;margin-left:-3.5%;margin-right:-3.5%;z-index:2;background:#1c2430;color:white;border-radius:0 0 3px 3px;padding:0}
+.chord-key.black.on{background:#19b86b}
+.chord-live-box{border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:9px;background:var(--card2)}
+.chord-live-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.chord-live-row button{padding:7px 10px;margin:0;font-size:13px}
+@media(max-width:520px){.chord-list{grid-template-columns:1fr}.chord-note-grid{grid-template-columns:repeat(4,1fr)}.chord-detail{padding:10px}}
+
 </style>
 </head>
 <body>
@@ -140,6 +161,7 @@ input,textarea,select{width:100%;padding:12px 13px;margin:6px 0 12px;border-radi
     <button onclick="abrir('canciones')">🎵 CANCIONES<small>Acordes, estructura, tonalidad y edición</small></button>
     <button onclick="abrir('letras')">📝 LETRAS<small>Letra de cada canción y lectura en vivo</small></button>
     <button onclick="abrir('charts')">📄 CHARTS<small>Guardar y visualizar PDFs</small></button>
+    <button onclick="abrir('acordes')">🎸 ACORDES<small>Biblioteca de acordes para guitarra y piano</small></button>
     <button onclick="abrir('secuencias')">🎧 SECUENCIA<small>Audio de acompañamiento, tempo y controles</small></button>
     <button onclick="abrir('referencias')">🔗 REFERENCIA<small>Links de YouTube, Spotify, Drive u otras fuentes</small></button>
     <button onclick="abrir('ajustes')">⚙️ DATOS / COPIA<small>Exportar, importar y recuperar tu biblioteca</small></button>
@@ -231,6 +253,13 @@ input,textarea,select{width:100%;padding:12px 13px;margin:6px 0 12px;border-radi
   <input id="buscarReferencia" placeholder="🔎 Buscar canción..." oninput="mostrarReferencias()"><div id="listaReferencias"></div>
 </section>
 
+<section id="acordes" class="hidden">
+  <button class="secondary" onclick="volverInicio()">← Inicio</button>
+  <h2>🎸 Biblia de Acordes</h2>
+  <p class="small">Selecciona una nota y consulta sus familias de acordes. Las fórmulas y notas se muestran como referencia; las digitaciones verificadas se irán incorporando por etapas.</p>
+  <div class="card"><h3>Instrumento</h3><div class="row"><button id="chordGuitarBtn" class="green" onclick="setChordInstrument('guitarra')">🎸 Guitarra</button><button id="chordPianoBtn" class="secondary" onclick="setChordInstrument('piano')">🎹 Piano</button></div><h3>Nota raíz</h3><div id="chordRootGrid" class="chord-note-grid"></div><div class="chord-filter" id="chordCategoryFilters"></div><div id="chordCatalogList" class="chord-list"></div><div id="chordSelectedDetail"></div></div>
+</section>
+
 <section id="editorReferencia" class="hidden">
   <button class="secondary" onclick="abrir('referencias')">← Volver</button><h2 id="tituloReferencia"></h2>
   <label>Nombre de la referencia</label><input id="refNombre" placeholder="Ej.: Video oficial / Referencia de ensayo">
@@ -264,6 +293,7 @@ input,textarea,select{width:100%;padding:12px 13px;margin:6px 0 12px;border-radi
   <div class="card tocar-contenido-card">
     <pre id="tocarContenido" class="tocar-pre"></pre>
   </div>
+  <div id="liveSongChords" class="chord-live-box hidden"></div>
 </section>
 
 <section id="ajustes" class="hidden">
@@ -321,9 +351,46 @@ function abrir(n){
   const destino=document.getElementById(n);
   if(!destino){console.error("Sección no encontrada:",n);return false;}
   ocultarTodo();destino.classList.remove("hidden");window.scrollTo({top:0,behavior:"auto"});
-  if(n==="canciones")mostrarCanciones();else if(n==="letras")mostrarLetras();else if(n==="charts")mostrarCharts();else if(n==="setlist")mostrarSetlist();else if(n==="referencias")mostrarReferencias();
+  if(n==="canciones")mostrarCanciones();else if(n==="letras")mostrarLetras();else if(n==="charts")mostrarCharts();else if(n==="setlist")mostrarSetlist();else if(n==="referencias")mostrarReferencias();else if(n==="acordes")renderChordBible();
   return true;
 }
+
+// ---- Biblia de acordes (fase inicial, catálogo por fórmula) ----
+const CHORD_ROOTS=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const CHORD_ALIAS={'C#':'Db','D#':'Eb','F#':'Gb','G#':'Ab','A#':'Bb'};
+const CHORD_TYPES=[
+ {cat:'Triadas',types:[['','Mayor','1 3 5',[0,4,7]],['m','Menor','1 b3 5',[0,3,7]],['dim','Disminuido','1 b3 b5',[0,3,6]],['aug','Aumentado','1 3 #5',[0,4,8]],['sus2','Suspendido 2','1 2 5',[0,2,7]],['sus4','Suspendido 4','1 4 5',[0,5,7]],['5','Power chord','1 5',[0,7]]]},
+ {cat:'Séptimas',types:[['7','Dominante 7','1 3 5 b7',[0,4,7,10]],['maj7','Mayor 7','1 3 5 7',[0,4,7,11]],['m7','Menor 7','1 b3 5 b7',[0,3,7,10]],['mMaj7','Menor-major 7','1 b3 5 7',[0,3,7,11]],['dim7','Disminuido 7','1 b3 b5 bb7',[0,3,6,9]],['m7b5','Semidisminuido','1 b3 b5 b7',[0,3,6,10]],['7sus4','7 suspendido 4','1 4 5 b7',[0,5,7,10]]]},
+ {cat:'Extensiones',types:[['6','Mayor 6','1 3 5 6',[0,4,7,9]],['m6','Menor 6','1 b3 5 6',[0,3,7,9]],['add9','Add 9','1 3 5 9',[0,4,7,2]],['madd9','Menor add9','1 b3 5 9',[0,3,7,2]],['9','Dominante 9','1 3 5 b7 9',[0,4,7,10,2]],['maj9','Mayor 9','1 3 5 7 9',[0,4,7,11,2]],['m9','Menor 9','1 b3 5 b7 9',[0,3,7,10,2]],['11','Dominante 11','1 3 5 b7 9 11',[0,4,7,10,2,5]],['13','Dominante 13','1 3 5 b7 9 13',[0,4,7,10,2,9]]]},
+ {cat:'Alterados / otros',types:[['7b5','7 bemol 5','1 3 b5 b7',[0,4,6,10]],['7#5','7 aumentado','1 3 #5 b7',[0,4,8,10]],['7b9','7 bemol 9','1 3 5 b7 b9',[0,4,7,10,1]],['7#9','7 sostenido 9','1 3 5 b7 #9',[0,4,7,10,3]],['7#11','7 sostenido 11','1 3 5 b7 #11',[0,4,7,10,6]],['7b13','7 bemol 13','1 3 5 b7 b13',[0,4,7,10,8]],['quartal','Cuartal','4as',[0,5,10]],['slash','Inversión / bajo','Acorde con bajo alterno',[]]]}
+];
+let chordInstrument='guitarra',chordRoot='C',chordCategory='Todas',chordSelectedKey='';
+function chordTypesFlat(){return CHORD_TYPES.flatMap(g=>g.types.map(t=>({cat:g.cat, suffix:t[0],name:t[1],formula:t[2],intervals:t[3]})))}
+function chordName(root,suffix){return root+suffix}
+function chordNotes(root,ints){const base=CHORD_ROOTS.indexOf(root);if(base<0)return [];return ints.map(i=>CHORD_ROOTS[(base+i)%12])}
+function renderChordBible(){
+ const grid=document.getElementById('chordRootGrid');if(!grid)return;
+ grid.innerHTML=CHORD_ROOTS.map(n=>`<button class="${chordRoot===n?'active':''}" onclick="selectChordRoot('${n}')">${n}${CHORD_ALIAS[n]?' / '+CHORD_ALIAS[n]:''}</button>`).join('');
+ const cats=['Todas',...CHORD_TYPES.map(g=>g.cat)];document.getElementById('chordCategoryFilters').innerHTML=cats.map(c=>`<button class="secondary ${chordCategory===c?'active':''}" onclick="selectChordCategory('${c}')">${c}</button>`).join('');
+ const list=chordTypesFlat().filter(t=>chordCategory==='Todas'||t.cat===chordCategory);document.getElementById('chordCatalogList').innerHTML=list.map(t=>{const k=chordRoot+'|'+t.suffix;return `<button class="chord-item ${chordSelectedKey===k?'active':''}" onclick="selectChord('${esc(k)}')"><b>${chordName(chordRoot,t.suffix)}</b><div class="small">${t.name}</div></button>`}).join('');
+ document.getElementById('chordGuitarBtn').className=chordInstrument==='guitarra'?'green':'secondary';document.getElementById('chordPianoBtn').className=chordInstrument==='piano'?'green':'secondary';
+ if(chordSelectedKey)renderSelectedChord();
+}
+function selectChordRoot(n){chordRoot=n;chordSelectedKey='';renderChordBible()}
+function selectChordCategory(c){chordCategory=c;renderChordBible()}
+function setChordInstrument(i){chordInstrument=i;renderChordBible()}
+function selectChord(k){chordSelectedKey=k;renderChordBible()}
+function renderSelectedChord(){const [root,suffix]=chordSelectedKey.split('|');const t=chordTypesFlat().find(x=>x.suffix===suffix);if(!t)return;const notes=chordNotes(root,t.intervals);const detail=document.getElementById('chordSelectedDetail');let visual='';
+ if(chordInstrument==='piano')visual=renderChordPiano(notes);
+ else visual='<div class="small"><b>Guitarra:</b> Las posiciones/digitaciones específicas para este acorde se incorporarán y verificarán progresivamente. Por ahora se muestran la fórmula y notas del acorde, sin inventar posiciones.</div>';
+ detail.innerHTML=`<div class="chord-detail"><h3>${chordName(root,suffix)} — ${t.name}</h3><p><b>Fórmula:</b> ${t.formula}</p><p><b>Notas:</b> ${notes.length?notes.join(' · '):'No disponible para esta variante'}</p>${visual}</div>`;
+}
+function renderChordPiano(notes){const naturals=['C','D','E','F','G','A','B'];const black=['C#','D#','','F#','G#','A#',''];let h='<div class="chord-piano">';naturals.forEach((n,i)=>{h+=`<div class="chord-key ${notes.includes(n)?'on':''}">${n}</div>`;if(black[i])h+=`<div class="chord-key black ${notes.includes(black[i])?'on':''}">${black[i]}</div>`});h+='</div><div class="small">Teclas resaltadas: notas que forman el acorde. Esta vista es una referencia de notas, no una digitación de piano.</div>';return h}
+function extractLiveChordNames(c){const obj=c?.estructura||contenidoAEstructura(c?.contenido||'');const text=SECCIONES.map(([k])=>obj[k]||'').join(' ');const re=/\b([A-G](?:#|b)?(?:mMaj7|maj7|maj9|m7b5|dim7|madd9|7b13|7#11|7b9|7#9|7#5|7b5|m13|m11|m9|m7|m6|add9|add2|sus2|sus4|7sus4|dim|aug|maj|m|6|9|11|13|7|5)?(?:\/[A-G](?:#|b)?)?)\b/g;const found=[];let m;while((m=re.exec(text))){let a=m[1].replace(/b(?=m|maj|dim|aug|sus|add|7|6|9|$)/,'b');if(!found.includes(a))found.push(a)}return found}
+function showLiveSongChords(c){const box=document.getElementById('liveSongChords');if(!box)return;const names=extractLiveChordNames(c);if(!names.length){box.classList.add('hidden');box.innerHTML='';return;}box.classList.remove('hidden');box.innerHTML=`<b>🎸🎹 ACORDES DE ESTA CANCIÓN</b><div class="small">Selecciona un acorde para abrir la Biblia.</div><div class="chord-live-row">${names.map(n=>`<button class="secondary" onclick="openChordFromLive('${esc(n)}')">${esc(n)}</button>`).join('')}</div>`}
+function openChordFromLive(n){const m=n.match(/^([A-G](?:#|b)?)(.*)$/);if(!m)return;chordRoot=normalizarNota(m[1]);let suf=m[2]||'';if(suf==='M')suf='';chordSelectedKey=chordRoot+'|'+suf;chordCategory='Todas';chordInstrument='guitarra';abrir('acordes');renderChordBible()}
+
+
 function normalizarNota(n){return EQUIVALENCIAS[n]||n}
 function obtenerPosicion(n){return NOTAS.indexOf(normalizarNota(n))}
 function normalizarAcordesTexto(texto){
@@ -719,7 +786,8 @@ async function mostrarVistaTocar(tipo){
   if(indiceActual<0||!canciones[indiceActual])return;
   const c=canciones[indiceActual],el=document.getElementById("tocarContenido");if(!el)return;
   document.getElementById("liveAudio")?.remove();
-  if(tipo==="cancion"){el.innerHTML=renderEstructuraEnVivo(c);return;}
+  if(tipo==="cancion"){el.innerHTML=renderEstructuraEnVivo(c);showLiveSongChords(c);return;}
+  document.getElementById("liveSongChords")?.classList.add("hidden");
   if(tipo==="letra"){el.textContent=c.letra||"📝 Esta canción todavía no tiene letra.";return;}
   if(tipo==="chart"){if(c.chart)abrirPDF(indiceActual);else el.textContent="📄 Esta canción no tiene chart.";return;}
   if(tipo==="referencia"){el.textContent=(c.referencias||[]).map(r=>`${r.nombre||"Referencia"}\n${r.url||""}`).join("\n\n")||"🔗 No hay referencias.";return;}
@@ -757,6 +825,7 @@ function cerrarTocar(){
   detenerAudioActivo();
 
   document.getElementById("liveAudio")?.remove();
+  document.getElementById("liveSongChords")?.classList.add("hidden");
   cerrarPDF();
   const destino=origenModoEnVivo||"canciones";
   abrir(destino);
