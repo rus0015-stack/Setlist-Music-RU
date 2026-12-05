@@ -333,7 +333,7 @@ const EQUIVALENCIAS={"Db":"C#","Eb":"D#","Gb":"F#","Ab":"G#","Bb":"A#"};
 let canciones=JSON.parse(localStorage.getItem("canciones")||"[]");
 let setlist=JSON.parse(localStorage.getItem("setlist")||"[]");
 let config=JSON.parse(localStorage.getItem("setlistConfig")||'{"nombre":"Mi Setlist"}');
-let indiceActual=-1,tonalidadTemporal=null,dragIndex=null;
+let indiceActual=-1,tonalidadTemporal=null,dragIndex=null,vistaTocarActual="cancion";
 let origenModoEnVivo="canciones";
 let ordenEditorEstructura=SECCIONES.map(([k])=>k);
 
@@ -738,10 +738,10 @@ function tocarPorId(id){
   return abrirModoEnVivoPorId(id,"cancion");
 }
 function actualizarTonalidadUI(){const t=normalizarNota(tonalidadTemporal||"C");const extra=document.getElementById("tocarTonalidad");if(extra)extra.textContent="";document.getElementById("botonTonalidad").textContent="Tonalidad: "+t}
-function cambiarTonalidad(p){if(indiceActual<0)return;const pos=obtenerPosicion(tonalidadTemporal||canciones[indiceActual].tonalidad||"C");tonalidadTemporal=NOTAS[(pos+p+12)%12];actualizarTonalidadUI();mostrarVistaTocar("cancion")}
+function cambiarTonalidad(p){if(indiceActual<0)return;const pos=obtenerPosicion(tonalidadTemporal||canciones[indiceActual].tonalidad||"C");tonalidadTemporal=NOTAS[(pos+p+12)%12];actualizarTonalidadUI();mostrarVistaTocar(vistaTocarActual||"cancion")}
 function transponerNota(n,s){const p=obtenerPosicion(n);return p<0?n:NOTAS[(p+s+120)%12]}
-function transponerAcorde(a,s){const m=a.match(/^([A-G](?:#|b)?)(m|maj7|maj9|maj|m7|m9|7|sus4|sus2|dim7|dim|aug|add9|add2|6|9)?(?:\/([A-G](?:#|b)?))?$/);if(!m)return a;return transponerNota(m[1],s)+(m[2]||"")+(m[3]?"/"+transponerNota(m[3],s):"")}
-function transponerTexto(txt,destino){txt=String(txt||"").replace(/[ \t]*[-–—][ \t]*/g," | ");const c=canciones[indiceActual];const orig=normalizarNota(c.tonalidad||"C"),o=obtenerPosicion(orig),d=obtenerPosicion(destino);if(o<0||d<0)return txt;const s=d-o;if(!s)return txt;return txt.replace(/(^|[\s|([\{,:;])([A-G](?:#|b)?(?:m|maj7|maj9|maj|m7|m9|7|sus4|sus2|dim7|dim|aug|add9|add2|6|9)?(?:\/[A-G](?:#|b)?)?)(?=$|[\s|)\]\},:;.])/gm,(m,a,ac)=>a+transponerAcorde(ac,s))}
+function transponerAcorde(a,s){const m=String(a).match(/^([A-G](?:#|b)?)(.*?)(?:\/([A-G](?:#|b)?))?$/);if(!m)return a;return transponerNota(m[1],s)+(m[2]||"")+(m[3]?"/"+transponerNota(m[3],s):"")}
+function transponerTexto(txt,destino){txt=String(txt||"").replace(/[ \t]*[-–—][ \t]*/g," | ");const c=canciones[indiceActual];if(!c)return txt;const orig=normalizarNota(c.tonalidad||"C"),o=obtenerPosicion(orig),d=obtenerPosicion(destino);if(o<0||d<0)return txt;const s=(d-o+12)%12;if(!s)return txt;const calidad="(?:maj13|mMaj13|maj11|mMaj11|maj9|mMaj9|maj7|m7b5|mMaj7|dim7|7sus4|7sus2|7b13|7#11|7#9|7b9|7#5|7b5|m13|m11|m9|m7|m6|maj6|maj|sus2|sus4|add13|add11|add9|add4|add2|dim|aug|alt|13|11|9|7|6|5|m)?";const token=new RegExp("(^|[\\s|([{,:;])([A-G](?:#|b)?"+calidad+"(?:/[A-G](?:#|b)?)?)(?=$|[\\s|)\\]\\},:;.])","gm");return txt.replace(token,(m,before,chord)=>before+transponerAcorde(chord,s))}
 
 // ===== Biblia de acordes: gráficos vectoriales =====
 let instrumentoBiblia="guitarra", filtroBiblia="Todos", acordeSeleccionadoBiblia="", notaRaizBiblia="C";
@@ -810,12 +810,20 @@ function renderBibliaAcordes(){
  const elN=document.getElementById('selectorNotasBiblia');if(elN)elN.innerHTML=NOTAS_ACORDE.map((n,i)=>{const label=['C','C♯ / D♭','D','D♯ / E♭','E','F','F♯ / G♭','G','G♯ / A♭','A','A♯ / B♭','B'][i];return `<button class="${n===notaRaizBiblia?'':'secondary'}" style="width:auto;margin:0;padding:9px 5px;font-weight:900" onclick="seleccionarNotaRaizBiblia(${JSON.stringify(n)})">${label}</button>`}).join('');
  const titulo=document.getElementById('tituloNotaBiblia');if(titulo)titulo.textContent='Familia de acordes: '+notaRaizBiblia;
  const elF=document.getElementById('filtrosAcordes');if(elF)elF.innerHTML='';
- const suf=Object.keys(ACORDE_INTERVALOS).sort((a,b)=>b.length-a.length);
- let nombres=[...new Set(suf.map(s=>notaRaizBiblia+s))];const q=(document.getElementById('buscarAcordeBiblia')?.value||'').trim().toLowerCase();nombres=nombres.filter(n=>!q||n.toLowerCase().includes(q));
- const lista=document.getElementById('listaBibliaAcordes');lista.innerHTML=nombres.map(n=>`<div class="chord-library-card"><h3>${esc(n)}</h3>${instrumentoBiblia==='guitarra'?renderDiagramaGuitarra(n):renderTecladoAcorde(n)}<div class="chord-card-notes">${notasAcorde(n).join(' · ')}</div></div>`).join('')||'<p>No se encontraron acordes para esta nota.</p>';acordeSeleccionadoBiblia='';const detalle=document.getElementById('detalleBibliaAcorde');if(detalle)detalle.innerHTML='';
+ // Orden didáctico: triada mayor, menor, dominante, suspendidos y maj7;
+ // después acordes con sexta, séptimas menores y extensiones.
+ const ordenPreferido=['','m','7','sus2','sus4','maj7','6','m6','m7','maj6','add9','add2','9','m9','maj9','11','m11','maj11','13','m13','maj13','5','dim','dim7','m7b5','aug','mMaj7','mMaj9','7sus2','7sus4','7b5','7#5','7b9','7#9','7#11','7b13','7alt','add4','add11','add13'];
+ const suf=[...ordenPreferido.filter(x=>Object.prototype.hasOwnProperty.call(ACORDE_INTERVALOS,x)),...Object.keys(ACORDE_INTERVALOS).filter(x=>!ordenPreferido.includes(x))];
+ // La raíz siempre se toma del selector de 12 notas; las alteraciones enarmónicas
+ // se normalizan al mismo conjunto cromático para que todas tengan resultados.
+ if(!NOTAS_ACORDE.includes(notaRaizBiblia))notaRaizBiblia=normalizarNota(notaRaizBiblia);
+ let nombres=suf.map(s=>notaRaizBiblia+s);const q=(document.getElementById('buscarAcordeBiblia')?.value||'').trim().toLowerCase();nombres=nombres.filter(n=>!q||n.toLowerCase().includes(q));
+ const lista=document.getElementById('listaBibliaAcordes');
+ if(lista)lista.innerHTML=nombres.map(n=>`<div class="chord-library-card"><h3>${esc(n)}</h3>${instrumentoBiblia==='guitarra'?renderDiagramaGuitarra(n):renderTecladoAcorde(n)}<div class="chord-card-notes">${notasAcorde(n).join(' · ')}</div></div>`).join('')||'<p>No se encontraron acordes para esta nota.</p>';
+ acordeSeleccionadoBiblia='';const detalle=document.getElementById('detalleBibliaAcorde');if(detalle)detalle.innerHTML='';
 }
 function verDetalleBibliaAcorde(n){acordeSeleccionadoBiblia=n;let notes=notasAcorde(n),detail=document.getElementById('detalleBibliaAcorde');if(!detail)return;detail.innerHTML=`<div class="chord-detail"><h2>${esc(n)}</h2><div class="note-row">${notes.map(x=>`<span class="note-pill">${x}</span>`).join('')}</div>${instrumentoBiblia==='guitarra'?renderDiagramaGuitarra(n):renderTecladoAcorde(n)}<p style="color:#475569;text-align:center;font-size:13px">${instrumentoBiblia==='guitarra'?'Diagrama de cuerdas · números indican digitación':'Notas resaltadas en el teclado'}</p></div>`}
-function extraerAcordesCancion(c){let txt='';const estructura=c.estructura||contenidoAEstructura(c.contenido||'');for(const k of Object.keys(estructura))txt+=' '+estructura[k];txt=transponerTexto(txt,tonalidadTemporal||c.tonalidad||'C');const matches=txt.match(/\b[A-G](?:#|b)?(?:m|maj7|maj9|maj|m7|m9|7|sus4|sus2|dim7|dim|aug|add9|add2|6|9)?(?:\/[A-G](?:#|b)?)?\b/g)||[];return [...new Set(matches.filter(a=>parseAcordeBiblioteca(a)))].sort((a,b)=>a.localeCompare(b,'es'))}
+function extraerAcordesCancion(c){let txt='';const estructura=c.estructura||contenidoAEstructura(c.contenido||'');for(const k of Object.keys(estructura))txt+=' '+estructura[k];txt=transponerTexto(txt,tonalidadTemporal||c.tonalidad||'C');const calidad='(?:maj13|mMaj13|maj11|mMaj11|maj9|mMaj9|maj7|m7b5|mMaj7|dim7|7sus4|7sus2|7b13|7#11|7#9|7b9|7#5|7b5|m13|m11|m9|m7|m6|maj6|maj|sus2|sus4|add13|add11|add9|add4|add2|dim|aug|alt|13|11|9|7|6|5|m)?';const re=new RegExp('(^|[\\s|([{,:;])([A-G](?:#|b)?'+calidad+'(?:/[A-G](?:#|b)?)?)(?=$|[\\s|)\\]\\},:;.])','gm');const found=[];let m;while((m=re.exec(txt))!==null)found.push(m[2]);return [...new Set(found.filter(a=>parseAcordeBiblioteca(a)))].sort((a,b)=>a.localeCompare(b,'es'))}
 function renderAcordesModoEnVivo(c){const chords=extraerAcordesCancion(c);if(!chords.length)return '<p class="small">No se detectaron acordes reconocibles en esta canción.</p>';return `<div class="card"><div class="tabs" style="grid-template-columns:1fr 1fr"><button onclick="renderAcordesModoEnVivoInstrumento('guitarra')">🎸 Guitarra</button><button onclick="renderAcordesModoEnVivoInstrumento('piano')">🎹 Piano</button></div><div id="liveChordsGrid" class="chord-live-grid">${chords.map(a=>`<div class="chord-live-card"><h4>${esc(a)}</h4>${instrumentoBiblia==='guitarra'?renderDiagramaGuitarra(a):renderTecladoAcorde(a)}<div style="font-size:12px;color:#334155">${notasAcorde(a).join(' · ')}</div></div>`).join('')}</div></div>`}
 function renderAcordesModoEnVivoInstrumento(t){instrumentoBiblia=t;const c=canciones[indiceActual],container=document.getElementById('liveChordsGrid');if(container){container.innerHTML=extraerAcordesCancion(c).map(a=>`<div class="chord-live-card"><h4>${esc(a)}</h4>${t==='guitarra'?renderDiagramaGuitarra(a):renderTecladoAcorde(a)}<div style="font-size:12px;color:#334155">${notasAcorde(a).join(' · ')}</div></div>`).join('')}}
 
@@ -833,6 +841,7 @@ function renderEstructuraEnVivo(c){
 }
 async function mostrarVistaTocar(tipo){
   if(indiceActual<0||!canciones[indiceActual])return;
+  vistaTocarActual=tipo;
   const c=canciones[indiceActual],el=document.getElementById("tocarContenido");if(!el)return;
   document.getElementById("liveAudio")?.remove();
   if(tipo==="cancion"){el.innerHTML=renderEstructuraEnVivo(c);return;}
