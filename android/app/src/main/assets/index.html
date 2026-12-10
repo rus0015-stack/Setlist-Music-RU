@@ -825,25 +825,56 @@ function renderBibliaAcordes(){
  const detalle=document.getElementById('detalleBibliaAcorde');if(detalle)detalle.innerHTML='';
 }
 function posicionesGuitarraAcorde(nombre){
- const base=FORMAS_GUITARRA[nombre]||buscarPosicionGuitarra(nombre);if(!base)return [];
- const alternativas=[buscarPosicionGuitarra(nombre,4),buscarPosicionGuitarra(nombre,7)].filter(Boolean);
- const unicas=[base];for(const f of alternativas){if(!unicas.some(x=>x.frets.join(',')===f.frets.join(',')))unicas.push(f);}
- // Si una ventana no produce una digitación válida, buscar otras ventanas separadas.
- for(const low of [5,6,8,9,2,3]){if(unicas.length>=3)break;const f=buscarPosicionGuitarra(nombre,low);if(f&&!unicas.some(x=>x.frets.join(',')===f.frets.join(',')))unicas.push(f);}
- while(unicas.length<3){const source=base;let octaveShift=12;let shifted={...source,frets:source.frets.map(v=>v<0?-1:v+octaveShift),fingers:source.fingers.map(v=>v>0?1:0),barres:[],generated:true};if(unicas.some(x=>x.frets.join(',')===shifted.frets.join(','))){octaveShift=24;shifted={...shifted,frets:source.frets.map(v=>v<0?-1:v+octaveShift)};}if(unicas.some(x=>x.frets.join(',')===shifted.frets.join(',')))break;unicas.push(shifted);}
+ const base=FORMAS_GUITARRA[nombre]||buscarPosicionGuitarra(nombre);
+ if(!base)return [];
+ const unicas=[base];
+ // Buscar digitaciones reales en regiones distintas del mástil.
+ // Se evita repetir la misma forma o inventar posiciones desplazando todo 12 trastes.
+ for(const low of [2,4,5,7,9,0,6,8,1,3]){
+  if(unicas.length>=3)break;
+  const f=buscarPosicionGuitarra(nombre,low);
+  if(!f)continue;
+  const key=f.frets.join(',');
+  if(!unicas.some(x=>x.frets.join(',')===key))unicas.push(f);
+ }
  return unicas.slice(0,3).map((f,i)=>({...f,position:i+1}));
 }
 function renderTecladoInversion(nombre,inv){
  const p=parseAcordeBiblioteca(nombre);if(!p)return '';
- const intervals=ACORDE_INTERVALOS[p.type],root=NOTAS_ACORDE.indexOf(p.root);let tones=intervals.map(i=>(root+i)%12);
- // Rotación de voces: cada inversión coloca una nota del acorde en el bajo.
- for(let k=0;k<inv;k++){const first=tones.shift();tones.push(first);}
- const bass=NOTAS_ACORDE[tones[0]];const active=[...new Set(tones.map(x=>NOTAS_ACORDE[x]))];
- let svg='<svg class="piano-svg" viewBox="0 0 350 125" aria-label="Inversión '+(inv+1)+' de '+esc(nombre)+'">';
+ const intervals=ACORDE_INTERVALOS[p.type],root=NOTAS_ACORDE.indexOf(p.root);
+ // Voicing en dos octavas: las notas realmente suben de registro en cada inversión.
+ let tones=[...new Set(intervals.map(i=>(root+i)%12))].sort((a,b)=>a-b);
+ if(!tones.length)return '';
+ const base=[...tones];
+ for(let k=0;k<inv;k++){const first=tones.shift();tones.push(first+12);}
+ // Mantener las notas ascendentes y desplegar extensiones sin cambiar su identidad.
+ tones=tones.map((v,i)=>i===0?v:v);
+ while(tones.some((v,i)=>i>0&&v<=tones[i-1])){
+  for(let i=1;i<tones.length;i++)while(tones[i]<=tones[i-1])tones[i]+=12;
+ }
+ const bass=NOTAS_ACORDE[((tones[0]%12)+12)%12];
+ const activeMidi=new Set(tones.map(v=>v+36)); // C3 = 36
+ const labels=['Estado fundamental','Primera inversión','Segunda inversión'];
  const white=['C','D','E','F','G','A','B'];
- for(let i=0;i<7;i++){let note=white[i],on=active.includes(note);svg+=`<rect x="${i*50}" y="0" width="50" height="100" rx="2" fill="${on?'#3b82f6':'#fff'}" stroke="#334155"/>`;svg+=`<text x="${i*50+25}" y="117" text-anchor="middle" font-size="11" fill="#334155">${note}</text>`;}
- const black=[{x:35,n:'C#'},{x:85,n:'D#'},{x:185,n:'F#'},{x:235,n:'G#'},{x:285,n:'A#'}];for(const b of black){let on=active.includes(b.n);svg+=`<rect x="${b.x}" y="0" width="30" height="62" rx="2" fill="${on?'#1d4ed8':'#111827'}" stroke="#111827"/>`;}
- svg+='</svg>';return `<div class="small" style="font-weight:800;text-align:center;margin:5px 0">${['Estado fundamental','Primera inversión','Segunda inversión'][inv]} · Bajo: ${bass}</div>${svg}`;
+ const whiteSemis=[0,2,4,5,7,9,11];
+ const black=[{semi:1},{semi:3},{semi:6},{semi:8},{semi:10}];
+ const keyW=25,octW=175,svgW=350;
+ let svg=`<svg class="piano-svg" viewBox="0 0 ${svgW} 125" role="img" aria-label="${labels[inv]} de ${esc(nombre)}">`;
+ // Dos octavas permiten distinguir D-F-A, F-A-D y A-D-F visualmente.
+ for(let oct=0;oct<2;oct++)for(let i=0;i<7;i++){
+  const semi=oct*12+whiteSemis[i],midi=36+semi,on=activeMidi.has(midi);
+  const x=oct*octW+i*keyW;
+  svg+=`<rect x="${x}" y="0" width="${keyW}" height="100" rx="1" fill="${on?'#3b82f6':'#fff'}" stroke="#334155"/>`;
+  svg+=`<text x="${x+keyW/2}" y="116" text-anchor="middle" font-size="9" fill="#334155">${white[i]}${oct===0?'3':'4'}</text>`;
+ }
+ for(let oct=0;oct<2;oct++)for(const b of black){
+  const x=oct*octW+(b.semi===1?17.5:b.semi===3?42.5:b.semi===6?92.5:b.semi===8?117.5:142.5);
+  const midi=36+oct*12+b.semi,on=activeMidi.has(midi);
+  svg+=`<rect x="${x}" y="0" width="15" height="62" rx="1" fill="${on?'#1d4ed8':'#111827'}" stroke="#111827"/>`;
+ }
+ svg+='</svg>';
+ const nombresNotas=tones.map(v=>NOTAS_ACORDE[((v%12)+12)%12]+(3+Math.floor(v/12)));
+ return `<div class="small" style="font-weight:800;text-align:center;margin:5px 0">${labels[inv]} · Bajo: ${bass}</div>${svg}<div class="small" style="text-align:center;font-size:10px">${nombresNotas.join(' – ')}</div>`;
 }
 function contenidoDetalleBibliaAcorde(n){
  const notes=notasAcorde(n);let contenido='';
@@ -855,7 +886,28 @@ function contenidoDetalleBibliaAcorde(n){
 function verDetalleBibliaAcorde(n){acordeSeleccionadoBiblia=acordeSeleccionadoBiblia===n?'':n;renderBibliaAcordes();}
 function renderDiagramaGuitarraDesdeForma(nombre,f){
  if(!f)return '<p class="small">No hay una posición disponible.</p>';
- let positives=f.frets.filter(v=>v>0),minF=positives.length?Math.min(...positives):1,base=minF<=4?1:minF,rows=4;let svg=`<svg class="chord-diagram" viewBox="0 0 190 158" role="img" aria-label="${esc(nombre)} posición ${f.position}"><text x="95" y="13" font-size="13" text-anchor="middle" font-weight="bold" fill="currentColor">${esc(nombre)}</text>`;if(base>1)svg+=`<text x="8" y="40" font-size="10" fill="currentColor">${base}fr</text>`;const x0=32,y0=30,dx=23,dy=23;for(let j=0;j<6;j++)svg+=`<line x1="${x0+j*dx}" y1="${y0}" x2="${x0+j*dx}" y2="${y0+rows*dy}" stroke="currentColor" stroke-width="1.2"/>`;for(let i=0;i<=rows;i++)svg+=`<line x1="${x0}" y1="${y0+i*dy}" x2="${x0+5*dx}" y2="${y0+i*dy}" stroke="currentColor" stroke-width="${i===0&&base===1?3:1.2}"/>`;for(let j=0;j<6;j++){let fr=f.frets[j];svg+=`<text x="${x0+j*dx}" y="${y0-6}" text-anchor="middle" font-size="11" fill="currentColor">${fr===-1?'×':fr===0?'○':''}</text>`;if(fr>0&&fr>=base&&fr<base+rows){let y=y0+(fr-base+.5)*dy;svg+=`<circle cx="${x0+j*dx}" cy="${y}" r="8" fill="#2563eb"/>`;}}return svg+'</svg>';
+ const positives=f.frets.filter(v=>v>0),minF=positives.length?Math.min(...positives):1,base=minF<=4?1:minF,rows=4;
+ let svg=`<svg class="chord-diagram" viewBox="0 0 190 158" role="img" aria-label="${esc(nombre)} posición ${f.position||''}"><text x="95" y="13" font-size="13" text-anchor="middle" font-weight="bold" fill="currentColor">${esc(nombre)}</text>`;
+ if(base>1)svg+=`<text x="8" y="40" font-size="10" fill="currentColor">${base}fr</text>`;
+ const x0=32,y0=30,dx=23,dy=23;
+ for(let j=0;j<6;j++)svg+=`<line x1="${x0+j*dx}" y1="${y0}" x2="${x0+j*dx}" y2="${y0+rows*dy}" stroke="currentColor" stroke-width="1.2"/>`;
+ for(let i=0;i<=rows;i++)svg+=`<line x1="${x0}" y1="${y0+i*dy}" x2="${x0+5*dx}" y2="${y0+i*dy}" stroke="currentColor" stroke-width="${i===0&&base===1?3:1.2}"/>`;
+ const barras=f.barres||(f.barre?[f.barre]:[]);
+ for(const b of barras)if(b&&b.fret>=base&&b.fret<base+rows){
+  const yy=y0+(b.fret-base+.5)*dy;
+  svg+=`<line x1="${x0+b.from*dx}" y1="${yy}" x2="${x0+b.to*dx}" y2="${yy}" stroke="#2563eb" stroke-width="9" stroke-linecap="round"/>`;
+  if(b.finger)svg+=`<text x="${(x0+b.from*dx+x0+b.to*dx)/2}" y="${yy+3}" text-anchor="middle" font-size="9" font-weight="bold" fill="white">${b.finger}</text>`;
+ }
+ for(let j=0;j<6;j++){
+  const fr=f.frets[j],fn=f.fingers?.[j]||'';
+  svg+=`<text x="${x0+j*dx}" y="${y0-6}" text-anchor="middle" font-size="11" fill="currentColor">${fr===-1?'×':fr===0?'○':''}</text>`;
+  if(fr>0&&fr>=base&&fr<base+rows){
+   const y=y0+(fr-base+.5)*dy;
+   if(!(barras.some(b=>b&&b.fret===fr&&j>=b.from&&j<=b.to)))
+    svg+=`<circle cx="${x0+j*dx}" cy="${y}" r="8" fill="#2563eb"/>${fn?`<text x="${x0+j*dx}" y="${y+3.5}" text-anchor="middle" font-size="9" font-weight="bold" fill="white">${fn}</text>`:''}`;
+  }
+ }
+ return svg+'</svg>';
 }
 function extraerAcordesCancion(c){let txt='';const estructura=c.estructura||contenidoAEstructura(c.contenido||'');for(const k of Object.keys(estructura))txt+=' '+estructura[k];txt=transponerTexto(txt,tonalidadTemporal||c.tonalidad||'C');const calidad='(?:maj13|mMaj13|maj11|mMaj11|maj9|mMaj9|maj7|m7b5|mMaj7|dim7|7sus4|7sus2|7b13|7#11|7#9|7b9|7#5|7b5|m13|m11|m9|m7|m6|maj6|maj|sus2|sus4|add13|add11|add9|add4|add2|dim|aug|alt|13|11|9|7|6|5|m)?';const re=new RegExp('(^|[\\s|([{,:;])([A-G](?:#|b)?'+calidad+'(?:/[A-G](?:#|b)?)?)(?=$|[\\s|)\\]\\},:;.])','gm');const found=[];let m;while((m=re.exec(txt))!==null)found.push(m[2]);return [...new Set(found.filter(a=>parseAcordeBiblioteca(a)))].sort((a,b)=>a.localeCompare(b,'es'))}
 function renderAcordesModoEnVivo(c){const chords=extraerAcordesCancion(c);if(!chords.length)return '<p class="small">No se detectaron acordes reconocibles en esta canción.</p>';return `<div class="card"><div class="tabs" style="grid-template-columns:1fr 1fr"><button onclick="renderAcordesModoEnVivoInstrumento('guitarra')">🎸 Guitarra</button><button onclick="renderAcordesModoEnVivoInstrumento('piano')">🎹 Piano</button></div><div id="liveChordsGrid" class="chord-live-grid">${chords.map(a=>`<div class="chord-live-card"><h4>${esc(a)}</h4>${instrumentoBiblia==='guitarra'?renderDiagramaGuitarra(a):renderTecladoAcorde(a)}<div style="font-size:12px;color:#334155">${notasAcorde(a).join(' · ')}</div></div>`).join('')}</div></div>`}
